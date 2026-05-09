@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Old DnD Game — Campaign Map</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#0e0c0a;font-family:'Crimson Text',serif;overflow:hidden;user-select:none;}
+#cc{position:relative;width:100vw;height:100vh;overflow:hidden;cursor:grab;}
+#cc:active{cursor:grabbing;}
+#world{position:absolute;width:5200px;height:4400px;
+  background:radial-gradient(ellipse at 50% 46%,rgba(40,28,12,.6) 0%,transparent 55%),
+  repeating-linear-gradient(0deg,transparent,transparent 79px,rgba(255,255,255,.007) 80px),
+  repeating-linear-gradient(90deg,transparent,transparent 79px,rgba(255,255,255,.007) 80px),#0e0c0a;}
+svg#edges{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;}
+
+.el{stroke-width:1.2;fill:none;}
+.el-ally   {stroke:#27ae60;opacity:.45;}
+.el-hostile{stroke:#c0392b;opacity:.5;}
+.el-member {stroke:#2980b9;opacity:.45;}
+.el-owns   {stroke:#e67e22;stroke-dasharray:5 3;opacity:.45;}
+.el-related{stroke:#8e44ad;stroke-dasharray:4 4;opacity:.45;}
+.el-event  {stroke:#7f8c8d;stroke-dasharray:2 5;opacity:.35;}
+.el-canon  {stroke:#f1c40f;stroke-width:2;opacity:.5;}
+.elabel{fill:rgba(255,255,255,.3);font-family:'Crimson Text',serif;font-size:9px;font-style:italic;pointer-events:none;}
+.canon-num{fill:#f1c40f;font-family:'Cinzel',serif;font-size:8px;font-weight:600;pointer-events:none;}
+
+.node{position:absolute;transform:translate(-50%,-50%) rotate(45deg);cursor:pointer;z-index:10;}
+.ni{display:flex;align-items:center;justify-content:center;border:1.5px solid rgba(255,255,255,.15);transition:transform .15s,border-color .15s;}
+.node:hover .ni{transform:scale(1.18);border-color:rgba(255,255,255,.7);}
+.nlabel{position:absolute;transform:rotate(-45deg);text-align:center;width:82px;font-family:'Cinzel',serif;font-size:8.5px;font-weight:600;color:#fff;text-shadow:0 1px 6px #000,0 0 14px rgba(0,0,0,.9);line-height:1.25;pointer-events:none;}
+
+.sz-lg .ni{width:80px;height:80px;} .sz-lg .nlabel{font-size:9px;}
+.sz-md .ni{width:64px;height:64px;}
+.sz-sm .ni{width:50px;height:50px;} .sz-sm .nlabel{font-size:8px;width:72px;}
+.sz-xs .ni{width:38px;height:38px;} .sz-xs .nlabel{font-size:7px;width:60px;}
+
+.t-pc    .ni{background:#14391f;box-shadow:inset 0 0 20px rgba(39,174,96,.3);}
+.t-npc   .ni{background:#0f2a15;box-shadow:inset 0 0 14px rgba(39,174,96,.15);}
+.t-enemy .ni{background:#5a1515;box-shadow:inset 0 0 20px rgba(192,57,43,.4);}
+.t-loc   .ni{background:#302010;box-shadow:inset 0 0 16px rgba(211,84,0,.3);}
+.t-org   .ni{background:#1e1030;box-shadow:inset 0 0 16px rgba(142,68,173,.3);}
+.t-item  .ni{background:#221800;box-shadow:inset 0 0 16px rgba(243,156,18,.25);}
+.t-pet   .ni{background:#0a2424;box-shadow:inset 0 0 16px rgba(22,160,133,.3);}
+.t-event .ni{background:#0f1e36;box-shadow:inset 0 0 14px rgba(41,128,185,.3);}
+
+#tip{position:fixed;background:rgba(6,4,2,.97);border:1px solid rgba(255,255,255,.1);color:#e8d5b0;font-family:'Crimson Text',serif;font-size:13px;padding:10px 14px;pointer-events:none;opacity:0;transition:opacity .1s;max-width:260px;line-height:1.5;z-index:9999;}
+#tip.on{opacity:1;}
+#tip strong{font-family:'Cinzel',serif;font-size:10px;letter-spacing:.06em;color:#fff;}
+#tip .th{font-size:10px;color:rgba(255,255,255,.28);margin-top:4px;font-style:italic;}
+
+/* EDIT PANEL */
+#edit-panel{position:fixed;top:0;right:0;bottom:0;z-index:200;background:rgba(6,4,2,.97);border-left:1px solid rgba(255,255,255,.1);width:300px;display:none;flex-direction:column;overflow:hidden;}
+#edit-panel.open{display:flex;}
+#ep-header{padding:14px 16px 10px;border-bottom:1px solid rgba(255,255,255,.08);flex-shrink:0;}
+#ep-header h3{font-family:'Cinzel',serif;font-size:10px;color:rgba(255,255,255,.7);letter-spacing:.1em;}
+#ep-tabs{display:flex;gap:0;flex-shrink:0;border-bottom:1px solid rgba(255,255,255,.08);}
+.ep-tab{flex:1;background:none;border:none;border-bottom:2px solid transparent;color:rgba(255,255,255,.4);font-family:'Cinzel',serif;font-size:8px;padding:8px 0;cursor:pointer;letter-spacing:.06em;transition:all .12s;}
+.ep-tab.active{color:#fff;border-bottom-color:#f1c40f;}
+#ep-body{flex:1;overflow-y:auto;padding:14px 16px;}
+#ep-body::-webkit-scrollbar{width:4px;}
+#ep-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);}
+.ep-section{display:none;} .ep-section.active{display:block;}
+.ep-field{margin-bottom:10px;}
+.ep-field label{display:block;font-family:'Cinzel',serif;font-size:8px;color:rgba(255,255,255,.4);letter-spacing:.06em;margin-bottom:4px;}
+.ep-field input,.ep-field select,.ep-field textarea{width:100%;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:#e8d5b0;font-family:'Crimson Text',serif;font-size:12px;padding:6px 8px;outline:none;}
+.ep-field input:focus,.ep-field select,.ep-field textarea:focus{border-color:rgba(255,255,255,.3);}
+.ep-field select{cursor:pointer;}
+.ep-field select option{background:#111;}
+.ep-btn{width:100%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);color:rgba(255,255,255,.7);font-family:'Cinzel',serif;font-size:8.5px;padding:7px 0;cursor:pointer;letter-spacing:.06em;margin-top:4px;transition:all .12s;}
+.ep-btn:hover{background:rgba(255,255,255,.14);color:#fff;}
+.ep-btn.danger{border-color:rgba(192,57,43,.4);color:rgba(192,57,43,.7);}
+.ep-btn.danger:hover{background:rgba(192,57,43,.1);color:#e74c3c;}
+.ep-out{font-family:'Crimson Text',serif;font-size:11px;color:rgba(255,255,255,.4);margin-top:8px;font-style:italic;min-height:16px;border-left:2px solid rgba(255,255,255,.1);padding-left:8px;}
+.ep-divider{border:none;border-top:1px solid rgba(255,255,255,.06);margin:12px 0;}
+.ep-node-list{display:flex;flex-direction:column;gap:4px;}
+.ep-node-item{display:flex;align-items:center;gap:6px;padding:5px 8px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);cursor:pointer;transition:background .1s;}
+.ep-node-item:hover{background:rgba(255,255,255,.07);}
+.ep-node-item .ni-dot{width:10px;height:10px;transform:rotate(45deg);flex-shrink:0;}
+.ep-node-item .ni-name{font-family:'Cinzel',serif;font-size:8px;color:rgba(255,255,255,.7);flex:1;}
+.ep-node-item .ni-id{font-family:'Crimson Text',serif;font-size:10px;color:rgba(255,255,255,.3);}
+.ep-search{width:100%;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#e8d5b0;font-family:'Crimson Text',serif;font-size:12px;padding:6px 8px;outline:none;margin-bottom:8px;}
+
+/* FILTERS + CONTROLS */
+#filters{position:fixed;top:16px;left:16px;z-index:100;display:flex;flex-direction:column;gap:3px;}
+#filters .ft{font-size:8px;color:rgba(255,255,255,.3);font-family:'Cinzel',serif;letter-spacing:.1em;padding-bottom:2px;}
+#filters button{background:rgba(6,4,2,.9);border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.45);font-family:'Cinzel',serif;font-size:8px;padding:4px 10px;cursor:pointer;text-align:left;transition:all .12s;}
+#filters button.on{color:#fff;border-color:rgba(255,255,255,.3);}
+#controls{position:fixed;top:16px;right:16px;z-index:100;display:flex;flex-direction:column;gap:4px;}
+#edit-panel.open~#controls{right:316px;}
+#controls button{background:rgba(6,4,2,.9);border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.55);font-family:'Cinzel',serif;font-size:8px;padding:5px 12px;cursor:pointer;transition:all .12s;}
+#controls button:hover{background:rgba(255,255,255,.08);color:#fff;}
+#legend{position:fixed;bottom:16px;left:16px;background:rgba(6,4,2,.9);border:1px solid rgba(255,255,255,.08);padding:10px 13px;z-index:100;font-family:'Cinzel',serif;font-size:7.5px;color:rgba(255,255,255,.45);letter-spacing:.04em;}
+.ls{font-size:8px;font-weight:600;color:rgba(255,255,255,.65);margin:5px 0 3px;}.ls:first-child{margin-top:0;}
+.lr{display:flex;align-items:center;gap:6px;margin:2px 0;}
+.ld{width:8px;height:8px;transform:rotate(45deg);flex-shrink:0;}
+.ll{width:15px;height:1.5px;flex-shrink:0;}
+</style>
+</head>
+<body>
+<div id="cc"><div id="world"><svg id="edges"></svg></div></div>
+<div id="tip"></div>
+
+<div id="filters">
+  <div class="ft">SHOW / HIDE</div>
+  <button class="on" onclick="toggleType('t-pc',this)">■ Party</button>
+  <button class="on" onclick="toggleType('t-npc',this)">■ NPC / Ally</button>
+  <button class="on" onclick="toggleType('t-enemy',this)">■ Enemy</button>
+  <button class="on" onclick="toggleType('t-event',this)">■ Event</button>
+  <button class="on" onclick="toggleType('t-loc',this)">■ Location</button>
+  <button class="on" onclick="toggleType('t-org',this)">■ Organization</button>
+  <button class="on" onclick="toggleType('t-item',this)">■ Item</button>
+  <button class="on" onclick="toggleType('t-pet',this)">■ Creature</button>
+  <button class="on" id="btn-canon" onclick="toggleCanon(this)">■ Canon Path</button>
+</div>
+
+<div id="controls">
+  <button onclick="rv()">RESET VIEW</button>
+  <button onclick="toggleEdgeLabels()">EDGE LABELS</button>
+  <button onclick="toggleEditPanel()">EDIT MAP</button>
+  <button onclick="exportData()">EXPORT JSON</button>
+</div>
+
+<div id="legend">
+  <div class="ls">NODE TYPE</div>
+  <div class="lr"><div class="ld" style="background:#14391f"></div>Party</div>
+  <div class="lr"><div class="ld" style="background:#0f2a15"></div>NPC</div>
+  <div class="lr"><div class="ld" style="background:#5a1515"></div>Enemy</div>
+  <div class="lr"><div class="ld" style="background:#0f1e36"></div>Event</div>
+  <div class="lr"><div class="ld" style="background:#302010"></div>Location</div>
+  <div class="lr"><div class="ld" style="background:#1e1030"></div>Org</div>
+  <div class="lr"><div class="ld" style="background:#221800"></div>Item</div>
+  <div class="lr"><div class="ld" style="background:#0a2424"></div>Creature</div>
+  <div class="ls">EDGE TYPE</div>
+  <div class="lr"><div class="ll" style="background:#27ae60"></div>Ally</div>
+  <div class="lr"><div class="ll" style="background:#c0392b"></div>Hostile</div>
+  <div class="lr"><div class="ll" style="background:#2980b9"></div>Member of</div>
+  <div class="lr"><div class="ll" style="background:#e67e22"></div>Owns</div>
+  <div class="lr"><div class="ll" style="background:#8e44ad"></div>Family</div>
+  <div class="lr"><div class="ll" style="background:#7f8c8d"></div>Event link</div>
+  <div class="lr"><div class="ll" style="background:#f1c40f"></div>Canon path</div>
+</div>
+
+<!-- EDIT PANEL -->
+<div id="edit-panel">
+  <div id="ep-header">
+    <h3>MAP EDITOR</h3>
+  </div>
+  <div id="ep-tabs">
+    <button class="ep-tab active" onclick="switchTab('new-node',this)">NEW NODE</button>
+    <button class="ep-tab" onclick="switchTab('new-edge',this)">NEW EDGE</button>
+    <button class="ep-tab" onclick="switchTab('browse',this)">BROWSE</button>
+    <button class="ep-tab" onclick="switchTab('cmd',this)">CMD</button>
+  </div>
+  <div id="ep-body">
+
+    <!-- NEW NODE -->
+    <div class="ep-section active" id="sec-new-node">
+      <div class="ep-field"><label>ID (unique, no spaces)</label><input id="nn-id" placeholder="e.g. kitty_cat"></div>
+      <div class="ep-field"><label>LABEL (use \n for line break)</label><input id="nn-label" placeholder="e.g. Kitty\nSaber Cat"></div>
+      <div class="ep-field"><label>TYPE</label>
+        <select id="nn-type">
+          <option value="t-pc">Party (PC)</option>
+          <option value="t-npc">NPC / Ally</option>
+          <option value="t-enemy">Enemy</option>
+          <option value="t-event" selected>Event</option>
+          <option value="t-loc">Location</option>
+          <option value="t-org">Organization</option>
+          <option value="t-item">Item</option>
+          <option value="t-pet">Creature / Pet</option>
+        </select>
+      </div>
+      <div class="ep-field"><label>SIZE</label>
+        <select id="nn-sz">
+          <option value="sz-lg">Large</option>
+          <option value="sz-md">Medium</option>
+          <option value="sz-sm" selected>Small</option>
+          <option value="sz-xs">Tiny</option>
+        </select>
+      </div>
+      <div class="ep-field"><label>POSITION X, Y</label>
+        <div style="display:flex;gap:6px">
+          <input id="nn-x" placeholder="X" style="flex:1">
+          <input id="nn-y" placeholder="Y" style="flex:1">
+        </div>
+      </div>
+      <div class="ep-field"><label>NOTION PAGE ID or URL</label><input id="nn-notion" placeholder="paste Notion link or ID"></div>
+      <div class="ep-field"><label>DESCRIPTION</label><textarea id="nn-desc" style="height:60px;resize:none" placeholder="Tooltip text..."></textarea></div>
+      <button class="ep-btn" onclick="addNode()">ADD NODE</button>
+      <div class="ep-out" id="nn-out"></div>
+    </div>
+
+    <!-- NEW EDGE -->
+    <div class="ep-section" id="sec-new-edge">
+      <div class="ep-field"><label>FROM NODE ID</label><input id="ne-from" placeholder="e.g. max"></div>
+      <div class="ep-field"><label>TO NODE ID</label><input id="ne-to" placeholder="e.g. steve"></div>
+      <div class="ep-field"><label>EDGE TYPE</label>
+        <select id="ne-type">
+          <option value="el-ally">Ally / Friend</option>
+          <option value="el-hostile">Hostile</option>
+          <option value="el-member">Member of</option>
+          <option value="el-owns">Owns</option>
+          <option value="el-related">Family / Related</option>
+          <option value="el-event" selected>Event link</option>
+        </select>
+      </div>
+      <div class="ep-field"><label>LABEL (optional)</label><input id="ne-label" placeholder="e.g. bonded"></div>
+      <button class="ep-btn" onclick="addEdge()">ADD EDGE</button>
+      <div class="ep-out" id="ne-out"></div>
+      <hr class="ep-divider">
+      <div class="ep-field"><label>DELETE EDGE — FROM ID</label><input id="de-from" placeholder="from"></div>
+      <div class="ep-field"><label>DELETE EDGE — TO ID</label><input id="de-to" placeholder="to"></div>
+      <button class="ep-btn danger" onclick="deleteEdge()">DELETE EDGE</button>
+      <div class="ep-out" id="de-out"></div>
+    </div>
+
+    <!-- BROWSE -->
+    <div class="ep-section" id="sec-browse">
+      <input class="ep-search" id="browse-search" placeholder="Search nodes..." oninput="renderBrowse()">
+      <div class="ep-node-list" id="browse-list"></div>
+    </div>
+
+    <!-- BROWSE DETAIL -->
+    <div class="ep-section" id="sec-detail">
+      <button class="ep-btn" onclick="switchTab('browse',document.querySelector('.ep-tab:nth-child(3)'))">← BACK</button>
+      <hr class="ep-divider">
+      <div id="detail-content"></div>
+      <hr class="ep-divider">
+      <div class="ep-field"><label>LABEL</label><input id="d-label"></div>
+      <div class="ep-field"><label>TYPE</label>
+        <select id="d-type">
+          <option value="t-pc">Party</option><option value="t-npc">NPC</option>
+          <option value="t-enemy">Enemy</option><option value="t-event">Event</option>
+          <option value="t-loc">Location</option><option value="t-org">Org</option>
+          <option value="t-item">Item</option><option value="t-pet">Creature</option>
+        </select>
+      </div>
+      <div class="ep-field"><label>NOTION LINK</label><input id="d-notion"></div>
+      <div class="ep-field"><label>DESCRIPTION</label><textarea id="d-desc" style="height:70px;resize:none"></textarea></div>
+      <button class="ep-btn" onclick="saveDetail()">SAVE CHANGES</button>
+      <button class="ep-btn danger" onclick="deleteDetailNode()">DELETE NODE</button>
+      <div class="ep-out" id="d-out"></div>
+    </div>
+
+    <!-- CMD -->
+    <div class="ep-section" id="sec-cmd">
+      <div class="ep-field"><label>COMMAND</label>
+        <textarea id="cmd-input" style="height:70px;resize:none" placeholder="move: id | x | y&#10;delete node: id&#10;set notion: id | url"></textarea>
+      </div>
+      <button class="ep-btn" onclick="runCmd()">RUN (Ctrl+Enter)</button>
+      <div class="ep-out" id="cmd-out"></div>
+      <hr class="ep-divider">
+      <button class="ep-btn" onclick="undoLast()">UNDO LAST PATCH</button>
+      <button class="ep-btn danger" onclick="clearPatches()">RESET ALL EDITS</button>
+      <hr class="ep-divider">
+      <div style="font-family:'Crimson Text',serif;font-size:10px;color:rgba(255,255,255,.28);line-height:1.7;font-style:italic;">
+        move: id | x | y<br>
+        delete node: id<br>
+        set notion: id | url-or-id<br>
+        rename: id | new label
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const N="https://www.notion.so/";
+
+// ── BASE DATA ─────────────────────────────────────────────────────────────────
+
+const BASE_NODES=[
+  // PARTY
+  {id:"max",        label:"Max\nVandow",        type:"t-pc",  sz:"sz-lg",x:2340,y:2080,notion:"2daf9d6389c0832e8b8c81b68c0e38c9",  desc:"Bard, Level 19. Magic balalaika with a soul. Was visiting the Prancing Pony when he met Steve via teleportation accident."},
+  {id:"steve",      label:"Steve\nDragon",       type:"t-pc",  sz:"sz-lg",x:2660,y:2080,notion:"734f9d6389c0827d979f01c9c3122bfc",   desc:"Paladin, Level 20. John's character. Guardian of the Keep. Lost his arm to his alternate-timeline self. Had Bobby, Starburst, son Kestrel."},
+  {id:"rose",       label:"Rosetta\nThornbush",  type:"t-pc",  sz:"sz-lg",x:2500,y:2300,notion:"f6ef9d6389c0824eabf701358d5b4724",   desc:"Druid, ~Level 20. Witch Queen. Owns the Kraken. Plants explode around her. Power grew uncontrollable after goblin incident."},
+  {id:"lucky",      label:"Lucky\nPeair",        type:"t-pc",  sz:"sz-lg",x:2340,y:2300,notion:"056f9d6389c082f9bbf5816f42fb6f46",   desc:"Wizard, Level 23. Part mandrake, Snow Elf arms, Legion Stone bearer. Met Nicolas Flamel. Power level 10/10."},
+  {id:"emma",       label:"Emma\nStarle",        type:"t-pc",  sz:"sz-lg",x:2660,y:2300,notion:"8b7f9d6389c083a8843781efcab27386",   desc:"Priest, Level 22. Viking princess. Invented 8th-level cleric spell — Aries took it as an IOU."},
+  {id:"terra",      label:"Terra Sol\nObsidian", type:"t-pc",  sz:"sz-md",x:2500,y:2080,notion:"8c3f9d6389c08367b38d013ca2617a75",   desc:"Priest/Psionicist, Level 12. Dune Sea princess. Death switch: djinn tattoo. Psionics shred minds but permanently traumatize her."},
+  {id:"lt",         label:"Lieutenant\nT",       type:"t-pc",  sz:"sz-md",x:2820,y:2190,notion:"7c8f9d6389c083e6a64c8179c10b2dbe",   desc:"Ranger, ~350 yrs. Elwin of the Silver Tower. Elven princess. Joined on life debt after Lucky fireballed her during a werewolf fight."},
+  {id:"liz",        label:"Liz\nChistifer",      type:"t-pc",  sz:"sz-md",x:2180,y:2190,notion:"6a9f9d6389c08222a23101bd79c7746b",   desc:"Party accountant. Managed Bank of Brovos. Was mid-deal in Harborview when party destroyed the town. Eventually left to become full-time accountant."},
+
+  // CREATURES / PETS
+  {id:"stinky",     label:"Stinky",              type:"t-pet", sz:"sz-sm",x:2500,y:1860,notion:"734f9d6389c0827d979f01c9c3122bfc",   desc:"Emma's bear, love-potioned. Died, reincarnated as rodent by Mother Rose. Kamikaze'd the Shambling Mound with a Ring of Fireballs. Gold statue at the Keep."},
+  {id:"bobby",      label:"Bobby\nWar Horse",    type:"t-pet", sz:"sz-sm",x:2760,y:1940,notion:"734f9d6389c0827d979f01c9c3122bfc",   desc:"Steve's war horse. Found near Dune Sea via Find Warhorse. Died in Elysian Fields saving Steve."},
+  {id:"starburst",  label:"Starburst\nDiam. Liz",type:"t-pet",sz:"sz-sm",x:2860,y:2080,notion:"3f7f9d6389c082a3969c01c4d8098f51",   desc:"Diamond Lizard. Steve's pet since early Dune Sea arc. Its elixir cured Terra's PTSD."},
+  {id:"cuberoot",   label:"Cube\nRoot",          type:"t-pet", sz:"sz-sm",x:2300,y:1920,notion:"ff5f9d6389c082b5bd3c012f7e2f4bf0",   desc:"Rose's homunculus familiar. Math savant (poisoning attempt at birth). Spy/relay for Mother Rose."},
+  {id:"kraken",     label:"The\nKraken",         type:"t-pet", sz:"sz-sm",x:2060,y:2500,notion:"567f9d6389c0839a8a148199aadab3aa",   desc:"Sent by the Druid Council to kill the party. Rose tamed it with a massive plant net from the ship hull. Lives in the Black Sea."},
+  {id:"fairydragon",label:"Fairy\nDragon",       type:"t-pet", sz:"sz-sm",x:2940,y:1940,notion:"74ef9d6389c082ee89780163168e6cab",   desc:"Failed creation of Radagast and Mother Rose. Powerful, inferiority complex. Trades info for stories. Helped find the Elf Princess."},
+  {id:"jenny",      label:"Jennie\nthe Dragon",  type:"t-pet", sz:"sz-sm",x:3000,y:2140,notion:"1bdf9d6389c082f59d4a819d188fac74",   desc:"Bronze dragon. Lightning immune. Had Steve's illegitimate son Kestrel."},
+  {id:"allen",      label:"Allen\nthe Giant",    type:"t-pet", sz:"sz-sm",x:3120,y:1820,notion:"9d4f9d6389c0830c975901c7f1ae4b83",   desc:"Hill Giant in the Iron Hills. Befriended. Agreed to stop terrorizing villages."},
+  {id:"mushpeople", label:"Mushroom\nPeople",    type:"t-pet", sz:"sz-sm",x:2100,y:1680,notion:"ff0f9d6389c08326b82881dd6afdb962",   desc:"Found in Cloaker cave. Traded food. Their goblin problem caused Rose's glade to become empowered."},
+  {id:"acolytes",   label:"The\nAcolytes",       type:"t-npc",sz:"sz-sm",x:2140,y:2160,notion:"619f9d6389c082edb9d80193160f69ab",   desc:"Lucky's ~14 acolytes. Recruited from Raven Rock wreckage. Notable: Misty (water psionicist), Chad (brave, died once)."},
+  {id:"brownies",   label:"Brownie\nBrothers",   type:"t-npc",sz:"sz-sm",x:2640,y:1900,notion:"1e5f9d6389c082fea79b01265686bdc2",   desc:"Befriended near Rose's Glade. Planted the Home Tree. Rose's spy network — brownies and beavers make approach impossible."},
+
+  // KEY NPCS
+  {id:"brown",      label:"Handel\nBrown",       type:"t-npc",sz:"sz-md",x:2780,y:1700,notion:"8eaf9d6389c0833dafec0175a8fc35cb",   desc:"Cleric, Lvl 17. Old Old Party. Demigod of Poseidon. Head of the Church. Father of Max, Steve, and Rose. Magic booze legend. Water elemental in church fountain."},
+  {id:"motherrose", label:"Mother\nRose",        type:"t-npc",sz:"sz-md",x:2300,y:2800,notion:"3b6f9d6389c08277824181295f3d52ac",   desc:"Druid. Rose's mother. Brown's secret love. Owns her own glade — separate from Rose's. Siphoning power from Rose's glade. Plans to unseat the Master of Flowers."},
+  {id:"radagast",   label:"Radagast",            type:"t-npc",sz:"sz-md",x:1940,y:1960,notion:"11df9d6389c0827fb02c0170b40add8f",   desc:"Forerunner wizard. College greenhouse. Helped with Lucky's mandrake problem. Co-created the Fairy Dragon with Mother Rose."},
+  {id:"shifter",    label:"Shifter",             type:"t-npc",sz:"sz-md",x:2060,y:1780,notion:"bb4f9d6389c08218ba7a01830ccd46a3",   desc:"Assassin/Wizard, Lvl 21/12. Baron of Tragidore. Face always shifting — demi-shadow armor fused permanently. Party fixer."},
+  {id:"flamel",     label:"Nicolas\nFlamel",     type:"t-npc",sz:"sz-sm",x:2020,y:2540,notion:"056f9d6389c082f9bbf5816f42fb6f46",   desc:"Met Lucky in middle game. Their meeting led to Lucky creating the Legion Stone."},
+  {id:"chimeramom", label:"Chimera\nMom",        type:"t-npc",sz:"sz-sm",x:2020,y:2680,notion:"b62f9d6389c083679b5501f41f22e20e",   desc:"Wizard. Extensive chimera experimentation, including while pregnant. Likely Lucky's mother."},
+  {id:"leprechaun", label:"Ireland\nLeprechaun", type:"t-npc",sz:"sz-xs",x:1880,y:2180,notion:"ccef9d6389c083a0979081d3a9410db0",   desc:"Helped by the party. Gave a gold coin that saved them multiple times. Blessed party with extreme luck."},
+  {id:"sumdum",     label:"Sum Dum\nGuy",        type:"t-npc",sz:"sz-xs",x:1920,y:2360,notion:"661f9d6389c0839eb3b101a9cf30cb28",   desc:"Fighter, Lvl 14. Old Old Party. Rescued from the Himalayas. Gave Steve the Titan Gauntlets."},
+  {id:"schlong",    label:"Schlong the\nUnpleasant",type:"t-npc",sz:"sz-xs",x:3160,y:2140,notion:"b4af9d6389c082309ff081c2d200d482",  desc:"Fighter, Lvl 18. Old Old Party. Half-Ogre. Charisma 5."},
+  {id:"headcol",    label:"Head of\nCollege",    type:"t-npc",sz:"sz-xs",x:1860,y:1840,notion:"956f9d6389c0830a864181154e17b4d6",   desc:"Level 50 mage. Max-strength psionicist. Has a spell that attacks targets in the past."},
+
+  // ENEMIES
+  {id:"troll",      label:"The\nTroll",          type:"t-enemy",sz:"sz-md",x:2500,y:1600,notion:"ac4f9d6389c0831c9b1601ad04fb5d25",  desc:"The troll near the Monastery that united the entire party. Five separate groups independently went to deal with it."},
+  {id:"lich",       label:"The\nLich",           type:"t-enemy",sz:"sz-md",x:3340,y:1660,notion:"60df9d6389c0839db4b50108a714ad51",  desc:"Killed twice. First time in middle game. Second time in Africa — Rose revived an ancient elemental during this fight."},
+  {id:"shambmound", label:"Shambling\nMound",    type:"t-enemy",sz:"sz-sm",x:2720,y:1560,notion:"fccf9d6389c08349ac64011127153ed5",  desc:"Terrorized the Monastery. Killed by Stinky the Rodent's kamikaze Ring of Fireballs sacrifice."},
+  {id:"werewolves", label:"Werewolf\nPack",      type:"t-enemy",sz:"sz-sm",x:3200,y:2440,notion:"fccf9d6389c08349ac64011127153ed5",  desc:"Pack fought after Harborview. Lt T was pinned — Lucky fireballed the pile. She joined on a life debt."},
+  {id:"antipala",   label:"Anti-\nPaladin",      type:"t-enemy",sz:"sz-sm",x:3280,y:2300,notion:"fccf9d6389c08349ac64011127153ed5",  desc:"Alternate-timeline Steve. Severed his arm in a dead magic zone where Steve's armor stopped functioning."},
+  {id:"goblins",    label:"Goblin\nProblem",     type:"t-enemy",sz:"sz-sm",x:1940,y:2900,notion:"fccf9d6389c08349ac64011127153ed5",  desc:"Mushroom People's problem. Party drove them into Rose's glade — amplified her powers uncontrollably."},
+  {id:"cloaker",    label:"The\nCloaker",        type:"t-enemy",sz:"sz-sm",x:3220,y:1600,notion:"fccf9d6389c08349ac64011127153ed5",  desc:"Iron Hills cave. Dropped from ceiling onto Steve, deflected all damage. Nearly killed him. Steve made gloves from its hide."},
+  {id:"druids",     label:"Druid\nCouncil",      type:"t-enemy",sz:"sz-md",x:2080,y:2860,notion:"37af9d6389c08225a269810d5cff09ef",  desc:"13 Arch-Druids. Sent 6+ assassination attempts after Rose. Sent the Kraken. Eventually gave up after the Kraken was tamed."},
+
+  // LOCATIONS
+  {id:"monastery",  label:"The\nMonastery",      type:"t-loc", sz:"sz-md",x:2500,y:1360,notion:"910f9d6389c083a496c5016e6acb893a",  desc:"Area Steve is Guardian of. Troll Pit and Shambling Mound incidents happened here. Owned by the Church."},
+  {id:"prancinpony",label:"Prancing\nPony",      type:"t-loc", sz:"sz-sm",x:2080,y:1960,notion:"963f9d6389c082469b3801b03f9b692d",  desc:"Tavern where Max was visiting when he accidentally teleported into Steve. Shifter also lived here."},
+  {id:"roseglade",  label:"Rose's\nGlade",       type:"t-loc", sz:"sz-md",x:2240,y:2960,notion:"bccf9d6389c083779f400199f1ba8a7e",  desc:"Rose's home glade. Goblins empowered it. Brownies and beavers form her spy network. Cannot be approached unseen."},
+  {id:"mglade",     label:"Mother's\nGlade",     type:"t-loc", sz:"sz-sm",x:2400,y:3120,notion:"fccf9d6389c08349ac64011127153ed5",  desc:"Mother Rose's own glade. Separate from Rose's. Source of her power base and the Druid Council's concern."},
+  {id:"keep",       label:"The\nKeep",           type:"t-loc", sz:"sz-md",x:2440,y:2520,notion:"fccf9d6389c08349ac64011127153ed5",  desc:"Party's home base on the Black Sea coast. Steve is Guardian. Built during the time skip. Stinky's gold statue here. Kraken lives in the sea nearby."},
+  {id:"dunesea",    label:"The\nDune Sea",       type:"t-loc", sz:"sz-sm",x:2920,y:2640,notion:"afff9d6389c083209111810e0af7b9ef",  desc:"Desert region. Great Pyramid. Home of Terra and the Obsidian Order horse traders."},
+  {id:"ironhills",  label:"The\nIron Hills",     type:"t-loc", sz:"sz-sm",x:3160,y:1660,notion:"2e6f9d6389c08243a983810ccbcaa929",  desc:"Mountain pass. Allen's territory. Cloaker cave. Mushroom People cave."},
+  {id:"harborview", label:"Harborview",          type:"t-loc", sz:"sz-sm",x:3200,y:1980,notion:"8def9d6389c083e58cf1017581aafed6",  desc:"Where Liz joined. Party was mid-deal when they destroyed the town."},
+  {id:"ravenrock",  label:"Raven\nRock",         type:"t-loc", sz:"sz-sm",x:1820,y:2440,notion:"393f9d6389c08258931901bbf264bdd2",  desc:"Destroyed by the party. Lucky recruited Acolytes from the wreckage."},
+  {id:"elysium",    label:"Elysian\nFields",     type:"t-loc", sz:"sz-xs",x:2940,y:2500,notion:"091f9d6389c082b18ba381c1fee3bdff",  desc:"Where Bobby the horse died saving Steve."},
+  {id:"landoflost", label:"Land of\nThe Lost",   type:"t-loc", sz:"sz-xs",x:3020,y:2620,notion:"9c2f9d6389c0839a865b011bdf9e4503",  desc:"Where Steve found There and Back Again."},
+  {id:"college",    label:"The\nCollege",        type:"t-loc", sz:"sz-sm",x:1840,y:2040,notion:"9f6f9d6389c08244b27101e0a4d0a162",  desc:"Arcane college. Radagast's greenhouse wing. Lucky studied here during time skip. Head is Level 50."},
+  {id:"blacksea",   label:"The\nBlack Sea",      type:"t-loc", sz:"sz-sm",x:2160,y:2620,notion:"fccf9d6389c08349ac64011127153ed5",  desc:"Body of water where the Keep sits on the coast. The Kraken lives here after being tamed."},
+
+  // ORGS
+  {id:"illuminati", label:"The\nIlluminati",     type:"t-org", sz:"sz-md",x:2280,y:1660,notion:"d7ef9d6389c083098cc781bb051c2eaa",  desc:"Secret organization. Shifter, Brown, Radagast, Mother Rose all connected."},
+  {id:"church",     label:"The\nChurch",         type:"t-org", sz:"sz-md",x:2960,y:1720,notion:"b20f9d6389c083ba8ce2018bc42b3990",  desc:"Brown's church. Owns the Monastery. Teleport pads. Water elemental in fountain — spy and sanitation."},
+
+  // ITEMS
+  {id:"balalaika",  label:"Magic\nBalalaika",    type:"t-item",sz:"sz-sm",x:2180,y:2280,notion:"8ccf9d6389c0833b9b4e017496795171",  desc:"Max's instrument. Has a soul. Projects emotions."},
+  {id:"legionstone",label:"Legion\nStone",       type:"t-item",sz:"sz-sm",x:2200,y:2620,notion:"ed9f9d6389c082f9958881f06a855b08",  desc:"Fist-sized ruby. Ancient evil inside. College hunting its energy. Lucky created it after meeting Flamel."},
+  {id:"tbaa",       label:"There &\nBack Again", type:"t-item",sz:"sz-sm",x:2960,y:2380,notion:"d48f9d6389c083bb935c810512e9d7d1",  desc:"T-Rex hide book. Contents change with the future. 16 parallel timelines at peak. Found in Land of the Lost."},
+  {id:"titangloves",label:"Titan\nGauntlets",    type:"t-item",sz:"sz-sm",x:2960,y:2500,notion:"9b4f9d6389c0832a801f011a027ed26d",  desc:"Gauntlets of Strength. Given to Steve by Sum Dum Guy in the Himalayas."},
+
+  // TIME SKIP + radiating events
+  {id:"timeskip",   label:"Time Skip\n~5 Years", type:"t-event",sz:"sz-md",x:2500,y:3440,notion:"11af9d6389c083b8bf0a0174ae2ab010",  desc:"~5 year gap between early and late game. Lucky attends College, Rose calms her glade, the Keep and Dreadnought are built."},
+  {id:"ev-college", label:"Lucky\nAt College",   type:"t-event",sz:"sz-xs",x:2200,y:3580,notion:"9f6f9d6389c08244b27101e0a4d0a162",  desc:"During the time skip, Lucky attends the College."},
+  {id:"ev-glade",   label:"Glade\nCalmed",       type:"t-event",sz:"sz-xs",x:2360,y:3620,notion:"bccf9d6389c083779f400199f1ba8a7e",  desc:"During the time skip, Rose calms her empowered glade."},
+  {id:"ev-keep",    label:"Keep\nBuilt",         type:"t-event",sz:"sz-xs",x:2520,y:3640,notion:"fccf9d6389c08349ac64011127153ed5",  desc:"During the time skip, the party's Keep is constructed on the Black Sea coast."},
+  {id:"ev-dread",   label:"Dreadnought\nBuilt",  type:"t-event",sz:"sz-xs",x:2680,y:3620,notion:"8d7f9d6389c083019ebc81518f24f782",  desc:"During the time skip, the party's ship the Dreadnought is built."},
+  {id:"ev-stinky",  label:"Stinky\nStatue Built",type:"t-event",sz:"sz-xs",x:2840,y:3580,notion:"11af9d6389c083b8bf0a0174ae2ab010",  desc:"During the time skip, a gold statue of Stinky is erected at the Keep."},
+];
+
+// Canon: location/event/fight stops only — no raw character nodes
+const BASE_CANON=[
+  "prancinpony",  // 1 — max & steve meet
+  "monastery",    // 2 — everyone converges on the troll
+  "troll",        // 3 — party forms at the troll pit
+  "roseglade",    // 4 — party visits for rose's permission
+  "ironhills",    // 5 — iron hills passage
+  "allen",        // 6 — allen the giant befriended
+  "cloaker",      // 7 — cloaker cave
+  "mushpeople",   // 8 — mushroom people found
+  "dunesea",      // 9 — dune sea arc
+  "starburst",    // 10 — starburst found
+  "harborview",   // 11 — liz joins; town later destroyed
+  "werewolves",   // 12 — werewolf fight; lt joins
+  "shambmound",   // 13 — shambling mound; stinky dies heroically
+  "roseglade",    // 14 — home tree incident; goblin problem
+  "goblins",      // 15 — goblins driven in; glade empowered
+  "druids",       // 16 — druid council sends assassins
+  "flamel",       // 17 — lucky meets flamel
+  "legionstone",  // 18 — legion stone created
+  "lich",         // 19 — lich v1 killed
+  "timeskip",     // 20 — time skip
+  "keep",         // 21 — keep established
+  "jenny",        // 22 — meet jenny; kestrel
+  "ravenrock",    // 23 — raven rock destroyed; acolytes recruited
+  "blacksea",     // 24 — sailing the black sea
+  "kraken",       // 25 — kraken tamed
+  "leprechaun",   // 26 — ireland; extreme luck blessing
+  "lich",         // 27 — lich v2 in africa
+  "starburst",    // 28 — starburst elixir cures terra
+  "sumdum",       // 29 — himalayas; sum dum guy rescued
+  "titangloves",  // 30 — gauntlets of strength
+  "landoflost",   // 31 — land of the lost
+  "tbaa",         // 32 — there and back again found
+  "antipala",     // 33 — anti-paladin; steve loses arm
+];
+
+const BASE_EDGES=[
+  // Party alliances
+  {f:"max",  t:"steve",      c:"el-ally",    l:"party"},
+  {f:"max",  t:"rose",       c:"el-ally",    l:"party"},
+  {f:"max",  t:"lucky",      c:"el-ally",    l:"party"},
+  {f:"max",  t:"emma",       c:"el-ally",    l:"party"},
+  {f:"max",  t:"terra",      c:"el-ally",    l:"party"},
+  {f:"steve",t:"lt",         c:"el-ally",    l:"life debt"},
+  {f:"emma", t:"lt",         c:"el-ally",    l:"party"},
+  {f:"max",  t:"liz",        c:"el-ally",    l:"party"},
+  {f:"lucky",t:"acolytes",   c:"el-ally",    l:"mentor"},
+  // Family
+  {f:"rose",      t:"motherrose", c:"el-related", l:"mother"},
+  {f:"rose",      t:"brown",      c:"el-related", l:"father"},
+  {f:"max",       t:"brown",      c:"el-related", l:"father"},
+  {f:"steve",     t:"brown",      c:"el-related", l:"father"},
+  {f:"cuberoot",  t:"rose",       c:"el-related", l:"familiar"},
+  {f:"motherrose",t:"brown",      c:"el-ally",    l:"secret lovers"},
+  {f:"lucky",     t:"chimeramom", c:"el-related", l:"likely mother"},
+  {f:"steve",     t:"jenny",      c:"el-related", l:"had Kestrel"},
+  {f:"rose",      t:"cuberoot",   c:"el-related", l:"creator"},
+  // Orgs
+  {f:"shifter",   t:"illuminati", c:"el-member",  l:"member"},
+  {f:"brown",     t:"illuminati", c:"el-member",  l:"member"},
+  {f:"radagast",  t:"illuminati", c:"el-member",  l:"member"},
+  {f:"motherrose",t:"illuminati", c:"el-member",  l:"member"},
+  {f:"brown",     t:"church",     c:"el-member",  l:"leader"},
+  {f:"emma",      t:"church",     c:"el-member",  l:"sent by"},
+  {f:"church",    t:"monastery",  c:"el-owns",    l:"owns"},
+  {f:"lucky",     t:"college",    c:"el-member",  l:"attended"},
+  {f:"radagast",  t:"college",    c:"el-member",  l:"works at"},
+  {f:"headcol",   t:"college",    c:"el-member",  l:"head of"},
+  // Hostiles
+  {f:"druids",    t:"rose",       c:"el-hostile", l:"hunted"},
+  {f:"druids",    t:"kraken",     c:"el-hostile", l:"sent"},
+  {f:"lich",      t:"max",        c:"el-hostile", l:"fought"},
+  {f:"lich",      t:"rose",       c:"el-hostile", l:"Africa"},
+  {f:"shambmound",t:"stinky",     c:"el-hostile", l:"killed by"},
+  {f:"werewolves",t:"lt",         c:"el-hostile", l:"pinned"},
+  {f:"antipala",  t:"steve",      c:"el-hostile", l:"severed arm"},
+  {f:"goblins",   t:"rose",       c:"el-hostile", l:"empowered glade"},
+  {f:"cloaker",   t:"steve",      c:"el-hostile", l:"nearly killed"},
+  {f:"college",   t:"legionstone",c:"el-hostile", l:"hunting"},
+  {f:"goblins",   t:"mushpeople", c:"el-hostile", l:"terrorizing"},
+  {f:"lucky",     t:"ravenrock",  c:"el-hostile", l:"destroyed"},
+  {f:"druids",    t:"roseglade",  c:"el-hostile", l:"feared"},
+  // Owns / bonds
+  {f:"max",   t:"balalaika",   c:"el-owns", l:"owns"},
+  {f:"lucky", t:"legionstone", c:"el-owns", l:"owns"},
+  {f:"steve", t:"tbaa",        c:"el-owns", l:"owns"},
+  {f:"steve", t:"titangloves", c:"el-owns", l:"owns"},
+  {f:"steve", t:"bobby",       c:"el-owns", l:"bonded"},
+  {f:"steve", t:"starburst",   c:"el-owns", l:"pet"},
+  {f:"emma",  t:"stinky",      c:"el-owns", l:"owner"},
+  {f:"rose",  t:"kraken",      c:"el-ally", l:"tamed"},
+  {f:"steve", t:"keep",        c:"el-event",l:"guardian"},
+  // Locations
+  {f:"max",       t:"prancinpony",c:"el-event",   l:"visiting"},
+  {f:"shifter",   t:"prancinpony",c:"el-event",   l:"lived at"},
+  {f:"allen",     t:"ironhills",  c:"el-event",   l:"territory"},
+  {f:"mushpeople",t:"ironhills",  c:"el-event",   l:"cave"},
+  {f:"cloaker",   t:"ironhills",  c:"el-event",   l:"cave"},
+  {f:"terra",     t:"dunesea",    c:"el-event",   l:"origin"},
+  {f:"bobby",     t:"dunesea",    c:"el-event",   l:"found here"},
+  {f:"starburst", t:"dunesea",    c:"el-event",   l:"found here"},
+  {f:"bobby",     t:"elysium",    c:"el-event",   l:"died here"},
+  {f:"kraken",    t:"blacksea",   c:"el-event",   l:"lives here"},
+  {f:"keep",      t:"blacksea",   c:"el-event",   l:"on coast of"},
+  {f:"tbaa",      t:"landoflost", c:"el-event",   l:"found here"},
+  {f:"brownies",  t:"roseglade",  c:"el-event",   l:"planted"},
+  {f:"rose",      t:"roseglade",  c:"el-owns",    l:"owns"},
+  {f:"motherrose",t:"mglade",     c:"el-owns",    l:"owns"},
+  {f:"liz",       t:"harborview", c:"el-event",   l:"from"},
+  {f:"ravenrock", t:"acolytes",   c:"el-event",   l:"recruited from"},
+  {f:"jenny",     t:"dunesea",    c:"el-event",   l:"near"},
+  {f:"allen",     t:"mushpeople", c:"el-event",   l:"same cave"},
+  {f:"sumdum",    t:"titangloves",c:"el-event",   l:"gave"},
+  {f:"leprechaun",t:"lucky",      c:"el-ally",    l:"blessed"},
+  {f:"brownies",  t:"rose",       c:"el-ally",    l:"allies"},
+  {f:"radagast",  t:"fairydragon",c:"el-related", l:"created"},
+  {f:"motherrose",t:"fairydragon",c:"el-related", l:"created"},
+  {f:"fairydragon",t:"lt",        c:"el-event",   l:"helped find"},
+  {f:"flamel",    t:"legionstone",c:"el-event",   l:"led to"},
+  {f:"flamel",    t:"lucky",      c:"el-ally",    l:"met"},
+  {f:"starburst", t:"terra",      c:"el-event",   l:"cured PTSD"},
+  {f:"troll",     t:"monastery",  c:"el-event",   l:"terrorized"},
+  {f:"shambmound",t:"monastery",  c:"el-event",   l:"terrorized"},
+  {f:"steve",     t:"monastery",  c:"el-event",   l:"guardian of"},
+  // Time skip spokes
+  {f:"timeskip",  t:"ev-college", c:"el-event",   l:""},
+  {f:"timeskip",  t:"ev-glade",   c:"el-event",   l:""},
+  {f:"timeskip",  t:"ev-keep",    c:"el-event",   l:""},
+  {f:"timeskip",  t:"ev-dread",   c:"el-event",   l:""},
+  {f:"timeskip",  t:"ev-stinky",  c:"el-event",   l:""},
+  {f:"ev-college",t:"college",    c:"el-event",   l:""},
+  {f:"ev-keep",   t:"keep",       c:"el-event",   l:""},
+  {f:"ev-glade",  t:"roseglade",  c:"el-event",   l:""},
+];
+
+// ── PATCH SYSTEM ──────────────────────────────────────────────────────────────
+const SK="dnd_map_v3";
+let patches=JSON.parse(localStorage.getItem(SK)||"[]");
+let undoStack=[];
+let activeNodes=[],activeEdges=[],nodeEls={};
+let showLabels=true,showCanon=true;
+const hiddenTypes=new Set();
+let detailNodeId=null;
+
+function applyPatches(){
+  let ns=BASE_NODES.map(n=>({...n}));
+  let es=BASE_EDGES.map(e=>({...e}));
+  patches.forEach(p=>{
+    if(p.op==="add_node"){if(!ns.find(n=>n.id===p.node.id))ns.push({...p.node});}
+    else if(p.op==="del_node"){ns=ns.filter(n=>n.id!==p.id);es=es.filter(e=>e.f!==p.id&&e.t!==p.id);}
+    else if(p.op==="move"){const n=ns.find(n=>n.id===p.id);if(n){n.x=p.x;n.y=p.y;}}
+    else if(p.op==="add_edge"){if(!es.find(e=>e.f===p.edge.f&&e.t===p.edge.t))es.push({...p.edge});}
+    else if(p.op==="del_edge"){es=es.filter(e=>!(e.f===p.f&&e.t===p.t));}
+    else if(p.op==="set_notion"){const n=ns.find(n=>n.id===p.id);if(n)n.notion=p.notion;}
+    else if(p.op==="edit_node"){const n=ns.find(n=>n.id===p.id);if(n){if(p.label)n.label=p.label;if(p.type)n.type=p.type;if(p.notion!==undefined)n.notion=p.notion;if(p.desc!==undefined)n.desc=p.desc;}}
+  });
+  return{nodes:ns,edges:es};
+}
+function save(){localStorage.setItem(SK,JSON.stringify(patches));}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+const world=document.getElementById("world");
+const svgEl=document.getElementById("edges");
+const tip=document.getElementById("tip");
+svgEl.setAttribute("viewBox","0 0 5200 4400");
+
+function gc(id){const n=activeNodes.find(x=>x.id===id);return n?{x:n.x,y:n.y}:null;}
+
+function drawEdges(){
+  svgEl.innerHTML="";
+  // Regular edges first (under canon)
+  activeEdges.forEach(e=>{
+    const a=gc(e.f),b=gc(e.t);
+    if(!a||!b)return;
+    const an=activeNodes.find(x=>x.id===e.f),bn=activeNodes.find(x=>x.id===e.t);
+    if(!an||!bn||hiddenTypes.has(an.type)||hiddenTypes.has(bn.type))return;
+    const line=document.createElementNS("http://www.w3.org/2000/svg","line");
+    line.setAttribute("x1",a.x);line.setAttribute("y1",a.y);
+    line.setAttribute("x2",b.x);line.setAttribute("y2",b.y);
+    line.setAttribute("class","el "+e.c);
+    svgEl.appendChild(line);
+    if(showLabels&&e.l){
+      // Offset label perpendicular to edge to avoid canon numbers
+      const dx=b.x-a.x,dy=b.y-a.y,len=Math.sqrt(dx*dx+dy*dy)||1;
+      const px=-dy/len*14,py=dx/len*14; // perpendicular offset
+      const mx=(a.x+b.x)/2+px,my=(a.y+b.y)/2+py;
+      const t=document.createElementNS("http://www.w3.org/2000/svg","text");
+      t.setAttribute("x",mx);t.setAttribute("y",my);
+      t.setAttribute("text-anchor","middle");t.setAttribute("dominant-baseline","central");
+      t.setAttribute("class","elabel");
+      t.textContent=e.l;svgEl.appendChild(t);
+    }
+  });
+
+  // Canon path on top
+  if(showCanon){
+    const valid=BASE_CANON.filter(id=>activeNodes.find(n=>n.id===id));
+    const seen=new Set();
+    let num=1;
+    for(let i=0;i<valid.length-1;i++){
+      const a=gc(valid[i]),b=gc(valid[i+1]);
+      if(!a||!b){num++;continue;}
+      const line=document.createElementNS("http://www.w3.org/2000/svg","line");
+      line.setAttribute("x1",a.x);line.setAttribute("y1",a.y);
+      line.setAttribute("x2",b.x);line.setAttribute("y2",b.y);
+      line.setAttribute("class","el el-canon");
+      svgEl.appendChild(line);
+      // Number at 1/3 point (not midpoint) to avoid edge labels at midpoint
+      const segKey=valid[i]+"→"+valid[i+1];
+      if(!seen.has(segKey)){
+        seen.add(segKey);
+        const tx=a.x+(b.x-a.x)*0.33,ty=a.y+(b.y-a.y)*0.33;
+        const circ=document.createElementNS("http://www.w3.org/2000/svg","circle");
+        circ.setAttribute("cx",tx);circ.setAttribute("cy",ty);circ.setAttribute("r","9");
+        circ.setAttribute("fill","rgba(12,10,4,.9)");
+        circ.setAttribute("stroke","#f1c40f");circ.setAttribute("stroke-width","1");
+        svgEl.appendChild(circ);
+        const t=document.createElementNS("http://www.w3.org/2000/svg","text");
+        t.setAttribute("x",tx);t.setAttribute("y",ty+1);
+        t.setAttribute("text-anchor","middle");t.setAttribute("dominant-baseline","central");
+        t.setAttribute("class","canon-num");t.textContent=num;
+        svgEl.appendChild(t);
+      }
+      num++;
+    }
+  }
+}
+
+function rebuild(){
+  Object.values(nodeEls).forEach(el=>el.remove());
+  nodeEls={};
+  const r=applyPatches();
+  activeNodes=r.nodes;activeEdges=r.edges;
+  activeNodes.forEach(n=>{
+    const el=document.createElement("div");
+    el.className=`node ${n.type} ${n.sz||"sz-md"}`;
+    el.style.left=n.x+"px";el.style.top=n.y+"px";
+    el.dataset.nt=n.type;
+    if(hiddenTypes.has(n.type))el.style.display="none";
+    el.innerHTML=`<div class="ni"><span class="nlabel">${n.label}</span></div>`;
+    el.addEventListener("mouseenter",()=>{
+      const tl=n.type.replace("t-","").toUpperCase();
+      let notionHtml="";
+      if(n.notion){
+        const url=n.notion.startsWith("http")?n.notion:N+n.notion;
+        notionHtml=`<br><a href="${url}" target="_blank" style="color:#f39c12;font-size:10px;text-decoration:none;">→ Open in Notion</a>`;
+      }
+      tip.innerHTML=`<strong>${n.label.replace(/\\n/g," ").replace("\n"," ")}</strong> <span style="color:rgba(255,255,255,.28);font-size:9px">[${tl}]</span><br>${n.desc||""}${notionHtml}<div class="th">Double-click → Notion · Drag to move</div>`;
+      tip.classList.add("on");
+    });
+    el.addEventListener("mousemove",e=>{tip.style.left=(e.clientX+16)+"px";tip.style.top=(e.clientY-12)+"px";});
+    el.addEventListener("mouseleave",()=>tip.classList.remove("on"));
+    el.addEventListener("dblclick",e=>{
+      e.stopPropagation();
+      if(n.notion){const url=n.notion.startsWith("http")?n.notion:N+n.notion;window.open(url,"_blank");}
+    });
+    el.addEventListener("mousedown",e=>{
+      if(e.detail>=2)return;
+      e.stopPropagation();
+      dragging=true;dragNode=n;
+      dox=(e.clientX-panX)/scale-n.x;
+      doy=(e.clientY-panY)/scale-n.y;
+      dragStartX=n.x;dragStartY=n.y;
+    });
+    world.appendChild(el);
+    nodeEls[n.id]=el;
+    n._el=el;
+  });
+  drawEdges();
+  if(document.getElementById("sec-browse").classList.contains("active"))renderBrowse();
+}
+
+// ── FILTER ────────────────────────────────────────────────────────────────────
+function toggleType(type,btn){
+  if(hiddenTypes.has(type)){hiddenTypes.delete(type);btn.classList.add("on");}
+  else{hiddenTypes.add(type);btn.classList.remove("on");}
+  activeNodes.forEach(n=>{if(n.type===type)n._el.style.display=hiddenTypes.has(type)?"none":"";});
+  drawEdges();
+}
+function toggleCanon(btn){showCanon=!showCanon;btn.classList.toggle("on",showCanon);drawEdges();}
+function toggleEdgeLabels(){showLabels=!showLabels;drawEdges();}
+
+// ── PAN & ZOOM ────────────────────────────────────────────────────────────────
+let scale=0.24,panX=-320,panY=-200;
+let isPanning=false,panStart={x:0,y:0};
+let dragging=false,dragNode=null,dox=0,doy=0,dragStartX=0,dragStartY=0;
+function applyT(){world.style.transform=`translate(${panX}px,${panY}px) scale(${scale})`;world.style.transformOrigin="0 0";}
+applyT();
+document.addEventListener("mousemove",e=>{
+  if(dragging&&dragNode){
+    dragNode.x=(e.clientX-panX)/scale-dox;
+    dragNode.y=(e.clientY-panY)/scale-doy;
+    dragNode._el.style.left=dragNode.x+"px";
+    dragNode._el.style.top=dragNode.y+"px";
+    drawEdges();
+  }else if(isPanning){panX=e.clientX-panStart.x;panY=e.clientY-panStart.y;applyT();}
+});
+document.addEventListener("mouseup",()=>{
+  if(dragging&&dragNode&&(Math.abs(dragNode.x-dragStartX)>5||Math.abs(dragNode.y-dragStartY)>5)){
+    patches.push({op:"move",id:dragNode.id,x:Math.round(dragNode.x),y:Math.round(dragNode.y)});
+    save();
+  }
+  dragging=false;dragNode=null;isPanning=false;
+});
+document.getElementById("cc").addEventListener("mousedown",e=>{if(!dragging){isPanning=true;panStart={x:e.clientX-panX,y:e.clientY-panY};}});
+document.getElementById("cc").addEventListener("wheel",e=>{
+  e.preventDefault();
+  const d=e.deltaY>0?.9:1.1;
+  const r=document.getElementById("cc").getBoundingClientRect();
+  const mx=e.clientX-r.left,my=e.clientY-r.top;
+  panX=mx-(mx-panX)*d;panY=my-(my-panY)*d;
+  scale=Math.max(.08,Math.min(3,scale*d));applyT();
+},{passive:false});
+function rv(){scale=.24;panX=-320;panY=-200;applyT();}
+
+// ── EDIT PANEL ────────────────────────────────────────────────────────────────
+const TYPE_COLORS={"t-pc":"#14391f","t-npc":"#0f2a15","t-enemy":"#5a1515","t-event":"#0f1e36","t-loc":"#302010","t-org":"#1e1030","t-item":"#221800","t-pet":"#0a2424"};
+
+function toggleEditPanel(){
+  const p=document.getElementById("edit-panel");
+  p.classList.toggle("open");
+}
+
+function switchTab(name,btn){
+  document.querySelectorAll(".ep-tab").forEach(b=>b.classList.remove("active"));
+  document.querySelectorAll(".ep-section").forEach(s=>s.classList.remove("active"));
+  btn.classList.add("active");
+  document.getElementById("sec-"+name).classList.add("active");
+  if(name==="browse")renderBrowse();
+}
+
+function setOut(id,msg,ok=true){
+  const el=document.getElementById(id);
+  el.textContent=msg;
+  el.style.borderLeftColor=ok?"rgba(39,174,96,.5)":"rgba(192,57,43,.5)";
+}
+
+function addNode(){
+  const id=document.getElementById("nn-id").value.trim();
+  const label=document.getElementById("nn-label").value.trim().replace(/\\n/g,"\n");
+  const type=document.getElementById("nn-type").value;
+  const sz=document.getElementById("nn-sz").value;
+  const x=parseFloat(document.getElementById("nn-x").value)||2500;
+  const y=parseFloat(document.getElementById("nn-y").value)||2200;
+  const notion=document.getElementById("nn-notion").value.trim();
+  const desc=document.getElementById("nn-desc").value.trim();
+  if(!id||!label){setOut("nn-out","ID and label required.",false);return;}
+  if(activeNodes.find(n=>n.id===id)){setOut("nn-out","ID already exists.",false);return;}
+  const node={id,label,type,sz,x,y,notion,desc};
+  patches.push({op:"add_node",node});
+  undoStack.push({op:"del_node",id});
+  save();rebuild();
+  setOut("nn-out",`Added: ${id}`);
+  ["nn-id","nn-label","nn-notion","nn-desc","nn-x","nn-y"].forEach(i=>document.getElementById(i).value="");
+}
+
+function addEdge(){
+  const f=document.getElementById("ne-from").value.trim();
+  const t=document.getElementById("ne-to").value.trim();
+  const c=document.getElementById("ne-type").value;
+  const l=document.getElementById("ne-label").value.trim();
+  if(!f||!t){setOut("ne-out","From and To required.",false);return;}
+  if(!activeNodes.find(n=>n.id===f)){setOut("ne-out",`Node '${f}' not found.`,false);return;}
+  if(!activeNodes.find(n=>n.id===t)){setOut("ne-out",`Node '${t}' not found.`,false);return;}
+  const edge={f,t,c,l};
+  patches.push({op:"add_edge",edge});
+  undoStack.push({op:"del_edge",f,t});
+  save();rebuild();
+  setOut("ne-out",`Added: ${f} → ${t}`);
+}
+
+function deleteEdge(){
+  const f=document.getElementById("de-from").value.trim();
+  const t=document.getElementById("de-to").value.trim();
+  if(!f||!t){setOut("de-out","Both IDs required.",false);return;}
+  const cur=activeEdges.find(e=>e.f===f&&e.t===t);
+  if(cur)undoStack.push({op:"add_edge",edge:cur});
+  patches.push({op:"del_edge",f,t});
+  save();rebuild();
+  setOut("de-out",`Deleted: ${f} → ${t}`);
+}
+
+function renderBrowse(){
+  const q=(document.getElementById("browse-search").value||"").toLowerCase();
+  const list=document.getElementById("browse-list");
+  const matches=activeNodes.filter(n=>
+    n.id.toLowerCase().includes(q)||
+    n.label.toLowerCase().includes(q)||
+    (n.desc||"").toLowerCase().includes(q)
+  ).slice(0,40);
+  list.innerHTML=matches.map(n=>`
+    <div class="ep-node-item" onclick="openDetail('${n.id}')">
+      <div class="ni-dot" style="background:${TYPE_COLORS[n.type]||"#333"}"></div>
+      <span class="ni-name">${n.label.replace("\n"," ")}</span>
+      <span class="ni-id">${n.id}</span>
+    </div>
+  `).join("");
+}
+
+function openDetail(id){
+  detailNodeId=id;
+  const n=activeNodes.find(x=>x.id===id);
+  if(!n)return;
+  const notionUrl=n.notion?(n.notion.startsWith("http")?n.notion:N+n.notion):"";
+  document.getElementById("detail-content").innerHTML=`
+    <div style="font-family:'Cinzel',serif;font-size:9px;color:rgba(255,255,255,.5);margin-bottom:4px;">ID: ${n.id}</div>
+    ${notionUrl?`<a href="${notionUrl}" target="_blank" style="font-family:'Crimson Text',serif;font-size:11px;color:#f39c12;text-decoration:none;">→ Open in Notion</a>`:""}
+  `;
+  document.getElementById("d-label").value=n.label.replace("\n","\\n");
+  document.getElementById("d-type").value=n.type;
+  document.getElementById("d-notion").value=n.notion||"";
+  document.getElementById("d-desc").value=n.desc||"";
+  document.querySelectorAll(".ep-section").forEach(s=>s.classList.remove("active"));
+  document.getElementById("sec-detail").classList.add("active");
+  // Pan to node
+  const vx=n.x*scale+panX,vy=n.y*scale+panY;
+  const cx=window.innerWidth/2-150,cy=window.innerHeight/2;
+  panX+=cx-vx;panY+=cy-vy;applyT();
+}
+
+function saveDetail(){
+  if(!detailNodeId)return;
+  const label=document.getElementById("d-label").value.trim().replace(/\\n/g,"\n");
+  const type=document.getElementById("d-type").value;
+  const notion=document.getElementById("d-notion").value.trim();
+  const desc=document.getElementById("d-desc").value.trim();
+  patches.push({op:"edit_node",id:detailNodeId,label,type,notion,desc});
+  save();rebuild();
+  setOut("d-out","Saved.");
+}
+
+function deleteDetailNode(){
+  if(!detailNodeId||!confirm(`Delete node '${detailNodeId}'?`))return;
+  patches.push({op:"del_node",id:detailNodeId});
+  save();rebuild();
+  switchTab("browse",document.querySelector(".ep-tab:nth-child(3)"));
+}
+
+// CMD tab
+function runCmd(){
+  const raw=document.getElementById("cmd-input").value.trim();
+  const low=raw.toLowerCase();
+  try{
+    if(low.startsWith("move:")){
+      const pts=raw.slice(5).split("|").map(s=>s.trim());
+      const cur=activeNodes.find(n=>n.id===pts[0]);
+      if(cur)undoStack.push({op:"move",id:pts[0],x:cur.x,y:cur.y});
+      patches.push({op:"move",id:pts[0],x:parseFloat(pts[1]),y:parseFloat(pts[2])});
+      save();rebuild();setOut("cmd-out",`Moved ${pts[0]}`);
+    } else if(low.startsWith("delete node:")){
+      const id=raw.slice(12).trim();
+      patches.push({op:"del_node",id});
+      save();rebuild();setOut("cmd-out",`Deleted ${id}`);
+    } else if(low.startsWith("set notion:")){
+      const pts=raw.slice(11).split("|").map(s=>s.trim());
+      patches.push({op:"set_notion",id:pts[0],notion:pts[1]});
+      save();rebuild();setOut("cmd-out",`Set notion for ${pts[0]}`);
+    } else if(low.startsWith("rename:")){
+      const pts=raw.slice(7).split("|").map(s=>s.trim());
+      patches.push({op:"edit_node",id:pts[0],label:pts[1].replace(/\\n/g,"\n")});
+      save();rebuild();setOut("cmd-out",`Renamed ${pts[0]}`);
+    } else {setOut("cmd-out","Unknown command.",false);}
+  } catch(e){setOut("cmd-out","Error: "+e.message,false);}
+}
+
+function undoLast(){
+  if(!undoStack.length){setOut("cmd-out","Nothing to undo.",false);return;}
+  patches.push(undoStack.pop());
+  save();rebuild();setOut("cmd-out","Undone.");
+}
+function clearPatches(){
+  if(!confirm("Reset ALL edits?"))return;
+  patches=[];undoStack=[];save();rebuild();setOut("cmd-out","Reset.");
+}
+
+function exportData(){
+  const d=JSON.stringify({nodes:activeNodes,edges:activeEdges,canon:BASE_CANON,patches},null,2);
+  const b=new Blob([d],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="campaign_map.json";a.click();
+}
+
+document.getElementById("cmd-input").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.ctrlKey)runCmd();});
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+rebuild();
+</script>
+</body>
+</html>
